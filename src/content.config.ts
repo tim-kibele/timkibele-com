@@ -36,6 +36,8 @@ const interests = defineCollection({
   schema: z.object({
     title: text,
     text: text.optional(),
+    // `active: false` nimmt die Seite offline (keine Route, kein Eintrag in der Übersicht), die Datei bleibt.
+    active: z.boolean().default(true),
     // Kleine Animation am rechten Rand, Namen siehe src/components/animations/index.ts
     animation: z.enum(['agents', 'gamepad', 'keyboard', 'equalizer']).optional(),
   }),

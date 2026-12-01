@@ -41,6 +41,7 @@ Consult these guides before working on related tasks:
 
 - Jeder Text auf der Seite (DE und EN) läuft vor dem Zeigen und Committen durch den Skill `humanizer` (`.claude/skills/humanizer/`, https://github.com/blader/humanizer). Fakten, Zahlen und Namen bleiben unverändert, die Stimme des Autors bleibt erhalten, nichts wird erfunden.
 - Interessenseiten: `src/content/interests/<thema>.md`, Feld `text` je Sprache; eine Leerzeile trennt Absätze.
+- Deaktivierte Seiten: `active: false` im Kopf der Datei nimmt eine Interessenseite offline, ohne sie zu löschen. Zum Reaktivieren die Zeile entfernen. Derzeit deaktiviert: Familie und Freundin.
 
 ## Suche, Vorschau und PDF
 
