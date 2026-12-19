@@ -45,10 +45,17 @@ export async function readFields(repo, kind, id, lang) {
 
 const slots = (text) => text.split('\n').filter((line) => line.startsWith('::')).sort().join('\n');
 
-// `changes`: [{ key, old, value }]. `old` verhindert, dass ein neuerer Stand überschrieben wird.
-export async function writeFields(repo, kind, id, lang, changes) {
+// Schlüssel desselben Feldes in der anderen Sprache.
+export const counterpart = (key, from, to) => {
+  const parts = key.split('.');
+  parts[parts.indexOf(from)] = to;
+  return parts.join('.');
+};
+
+// `changes`: [{ key, old, value }], beide Sprachen in einem Commit möglich. `old` verhindert, dass ein neuerer Stand überschrieben wird.
+export async function writeFields(repo, kind, id, changes) {
   const source = await open(repo, kind, id);
-  const current = new Map(source.roots(lang).flatMap(leaves).map((f) => [f.key, f.value]));
+  const current = new Map(['de', 'en'].flatMap((l) => source.roots(l)).flatMap(leaves).map((f) => [f.key, f.value]));
   for (const { key, old, value } of changes) {
     if (!current.has(key)) throw fail(400, 'Unbekanntes Feld');
     if (current.get(key) !== old) throw fail(409, 'Der Text wurde inzwischen geändert, bitte neu öffnen');

@@ -53,6 +53,7 @@ Consult these guides before working on related tasks:
 ## Texte im Admin-Modus
 
 - Bearbeitbar sind Interessen- und Projektseiten (Frontmatter) sowie die Texte in `src/i18n/texts.json` (Start, Übersichten, Geheimnisse). Lebenslauf, Impressum und Datenschutz bleiben im Code.
+- Vor dem Veröffentlichen schlägt der Dienst die andere Sprache vor (`server/translate.mjs`, `claude -p` ohne Werkzeuge; braucht `CLAUDE` und `CLAUDE_CONFIG_DIR` in der Env-Datei).
 - Eine Seite wird bearbeitbar über `edit="..."` an `Base`; das Lesen und Schreiben steht in `server/text.mjs`.
 - Der Dienst committet direkt auf `main`: vor eigenen Änderungen an Texten `git pull`.
 

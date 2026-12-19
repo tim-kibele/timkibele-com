@@ -1,4 +1,4 @@
-// Admin-Dienst: Bild- und Soundtest-Uploads und Textänderungen. Ton braucht ffmpeg. Läuft auf dem Homelab, lauscht nur auf 127.0.0.1
+// Admin-Dienst: Bild- und Soundtest-Uploads und Textänderungen. Ton braucht ffmpeg, Übersetzen Claude Code. Läuft auf dem Homelab, lauscht nur auf 127.0.0.1
 // und wird mit `tailscale serve` im Tailnet freigegeben. Die Anmeldung kommt von Tailscale.
 import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
@@ -6,7 +6,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
-import { fail, readFields, writeFields } from './text.mjs';
+import { counterpart, fail, readFields, writeFields } from './text.mjs';
+import { translate } from './translate.mjs';
 
 const { REPO_DIR, ALLOWED_USER, ALLOWED_IPS = '', SITE_ORIGIN = 'https://www.timkibele.com', PORT = '8787', FFMPEG = 'ffmpeg' } = process.env;
 if (!REPO_DIR || !ALLOWED_USER) throw new Error('REPO_DIR und ALLOWED_USER müssen gesetzt sein');
@@ -115,10 +116,23 @@ createServer(async (req, res) => {
       const changes = JSON.parse(await body(req, 200_000));
       await queued(async () => {
         await sync();
-        const file = await writeFields(REPO_DIR, ...text.slice(1), changes);
+        const file = await writeFields(REPO_DIR, text[1], text[2], changes);
         await commit(file, `Update text ${text[2]} ${text[3]}`);
       });
       return send(200, 'ok');
+    }
+    // Vorschlag für die andere Sprache, gespeichert wird dabei nichts.
+    const preview = req.method === 'POST' && req.url.match(/^\/translate\/(interests|projects|pages)\/([A-Za-z0-9-]+)\/(de|en)$/);
+    if (preview) {
+      const [, kind, id, from] = preview;
+      const to = from === 'de' ? 'en' : 'de';
+      const changes = JSON.parse(await body(req, 200_000));
+      const other = await queued(async () => { await sync(); return readFields(REPO_DIR, kind, id, to); });
+      const current = new Map(other.map((f) => [f.key, f.value]));
+      const pairs = changes.map((c) => ({ key: counterpart(c.key, from, to), source: c })).filter((p) => current.has(p.key));
+      const values = await translate(from, to, pairs.map((p) => ({ previousSource: p.source.old, new: p.source.value, previousTranslation: current.get(p.key) })));
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify(pairs.map((p, i) => ({ key: p.key, old: current.get(p.key), value: values[i] }))));
     }
     const upload = req.method === 'POST' && req.url.match(/^\/upload\/(image|audio)\/([a-z0-9-]+)\/([a-z0-9-]+)$/);
     if (!upload) throw fail(404, 'Nicht gefunden');
