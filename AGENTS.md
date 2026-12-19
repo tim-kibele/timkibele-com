@@ -50,6 +50,12 @@ Consult these guides before working on related tasks:
 - Admin-Modus im Browser: eine Seite mit `#admin` öffnen und die Tailscale-Adresse des Dienstes eingeben (`src/scripts/admin.ts`).
 - Deaktivierte Seiten nehmen keine Bilder an.
 
+## Texte im Admin-Modus
+
+- Bearbeitbar sind Interessen- und Projektseiten (Frontmatter) sowie die Texte in `src/i18n/texts.json` (Start, Übersichten, Geheimnisse). Lebenslauf, Impressum und Datenschutz bleiben im Code.
+- Eine Seite wird bearbeitbar über `edit="..."` an `Base`; das Lesen und Schreiben steht in `server/text.mjs`.
+- Der Dienst committet direkt auf `main`: vor eigenen Änderungen an Texten `git pull`.
+
 ## Suche, Vorschau und PDF
 
 - Sitemap: `@astrojs/sitemap` (Filter in `astro.config.mjs`), `public/robots.txt` verweist darauf. Familie und Freundin sind ausgenommen, bis ihre Texte da sind; dann den Filter anpassen.

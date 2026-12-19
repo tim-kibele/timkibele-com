@@ -10,7 +10,7 @@ const lang = Astro.params.lang as Lang;
 const tr = t(lang);
 const a = tr.achievements;
 ---
-<Base lang={lang} title={a.title} description={a.intro} path="geheimnisse/">
+<Base lang={lang} title={a.title} description={a.intro} path="geheimnisse/" edit="pages/achievements">
   <div class="split split--title">
   <div class="split-art"><h1>{a.title}</h1></div>
   <div class="split-text">

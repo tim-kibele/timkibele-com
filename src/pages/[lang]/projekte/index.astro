@@ -12,7 +12,7 @@ const lang = Astro.params.lang as Lang;
 const tr = t(lang);
 const projects = (await getCollection('projects')).sort((a, b) => b.data.year - a.data.year);
 ---
-<Base lang={lang} title={tr.projects.title} path="projekte/">
+<Base lang={lang} title={tr.projects.title} path="projekte/" edit="pages/projects">
   <div class="split">
   <div class="split-art"><ProjectTower ids={projects.map((p) => p.id)} /></div>
   <div class="split-text">

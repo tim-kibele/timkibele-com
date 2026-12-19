@@ -42,7 +42,7 @@ const blocks = (item.data.text?.[lang] ?? tr.interests.note).split(/\n\s*\n/).ma
 const firstText = blocks.findIndex((b) => 'text' in b);
 // Mit Animation steht sie auf der Bühne links, sonst der Seitentitel.
 ---
-<Base lang={lang} title={title} description={tr.interests.intro} path={`interessen/${slug}/`}>
+<Base lang={lang} title={title} description={tr.interests.intro} path={`interessen/${slug}/`} edit={`interests/${slug}`}>
   <div class={Animation ? 'split' : 'split split--title'}>
   <div class="split-art">{Animation ? <Animation /> : <h1>{title}</h1>}</div>
   <div class="split-text">

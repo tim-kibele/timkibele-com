@@ -2,8 +2,8 @@
 import '../styles/global.css';
 import { t, other, type Lang } from '../i18n/ui';
 
-interface Props { lang: Lang; title?: string; description?: string; path: string }
-const { lang, title, description, path } = Astro.props;
+interface Props { lang: Lang; title?: string; description?: string; path: string; edit?: string }
+const { lang, title, description, path, edit } = Astro.props;
 const tr = t(lang);
 const pageTitle = title ? `${title} · ${tr.siteTitle}` : tr.siteTitle;
 const desc = description ?? tr.tagline;
@@ -66,7 +66,7 @@ const nav = [
         </button>
       </div>
     </header>
-    <main><slot /></main>
+    <main data-edit={edit}><slot /></main>
     <footer class="site">
       <div class="bar">
         © {new Date().getFullYear()} Tim Kibele · <a href={href('impressum/')}>{tr.nav.imprint}</a> · <a href={href('datenschutz/')}>{tr.nav.legal}</a>

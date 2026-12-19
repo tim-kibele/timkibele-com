@@ -1,3 +1,6 @@
+// Seitentexte, die im Admin-Modus bearbeitbar sind, stehen in texts.json.
+import texts from './texts.json';
+
 export const languages = ['de', 'en'] as const;
 export type Lang = (typeof languages)[number];
 
@@ -6,24 +9,15 @@ export const ui = {
     siteTitle: 'Tim Kibele',
     tagline: 'Informatikstudent an der LMU München.',
     nav: { home: 'Start', projects: 'Projekte', interests: 'Interessen', cv: 'Lebenslauf', legal: 'Datenschutz', imprint: 'Impressum', achievements: 'Geheimnisse', menu: 'Menü' },
-    home: {
-      heading: 'Hallo, ich bin Tim.',
-      intro: 'Hier zeige ich, woran ich arbeite und was ich dabei lerne.',
+    home: { ...texts.de.home,
       portraitAlt: 'Porträt von Tim Kibele: Er lächelt leicht, trägt einen hellen Hoodie und hat die Arme vor der Brust verschränkt.',
-      more: 'Mehr von mir',
-      cvNote: 'Mein Werdegang auf einen Blick.',
-      closing: 'Schreib mir.',
     },
-    projects: { title: 'Projekte', intro: 'Meine Projekte. Hier findest du die Übersicht.', open: 'Öffnen', code: 'Code', motivation: 'Motivation', learnings: 'Learnings', stack: 'Stack' },
-    interests: {
-      title: 'Interessen',
-      intro: 'Wofür ich mich interessiere und was mir wichtig ist.',
+    projects: { ...texts.de.projects, open: 'Öffnen', code: 'Code', motivation: 'Motivation', learnings: 'Learnings', stack: 'Stack' },
+    interests: { ...texts.de.interests,
       note: 'Text folgt.',
     },
     cv: { title: 'Lebenslauf', pdf: 'Als PDF herunterladen', pdfFile: 'Tim-Kibele-Lebenslauf.pdf' },
-    achievements: {
-      title: 'Geheimnisse',
-      intro: 'Auf dieser Seite sind Easter Eggs versteckt. Gefundene stehen hier, für alle anderen gibt es einen Tipp.',
+    achievements: { ...texts.de.achievements,
       of: 'von', tip: 'Tipp', hiddenOn: 'Versteckt auf der',
       local: 'Der Fortschritt bleibt in diesem Browser.', reset: 'Zurücksetzen',
     },
@@ -37,24 +31,15 @@ export const ui = {
     siteTitle: 'Tim Kibele',
     tagline: 'Computer science student at LMU Munich.',
     nav: { home: 'Home', projects: 'Projects', interests: 'Interests', cv: 'CV', legal: 'Privacy', imprint: 'Legal notice', achievements: 'Secrets', menu: 'Menu' },
-    home: {
-      heading: "Hi, I'm Tim.",
-      intro: 'Here I share what I work on and what I learn.',
+    home: { ...texts.en.home,
       portraitAlt: 'Portrait of Tim Kibele: he smiles slightly, wears a light hoodie and has his arms crossed in front of his chest.',
-      more: 'More about me',
-      cvNote: 'My background at a glance.',
-      closing: 'Get in touch.',
     },
-    projects: { title: 'Projects', intro: 'My projects. Here you will find the overview.', open: 'Open', code: 'Code', motivation: 'Motivation', learnings: 'Learnings', stack: 'Stack' },
-    interests: {
-      title: 'Interests',
-      intro: 'What I am into and what matters to me.',
+    projects: { ...texts.en.projects, open: 'Open', code: 'Code', motivation: 'Motivation', learnings: 'Learnings', stack: 'Stack' },
+    interests: { ...texts.en.interests,
       note: 'Text to come.',
     },
     cv: { title: 'CV', pdf: 'Download as PDF', pdfFile: 'Tim-Kibele-CV.pdf' },
-    achievements: {
-      title: 'Secrets',
-      intro: 'This site hides Easter eggs. The ones you found are listed here; for the others there is a hint.',
+    achievements: { ...texts.en.achievements,
       of: 'of', tip: 'Hint', hiddenOn: 'Hidden on the',
       local: 'Your progress stays in this browser.', reset: 'Reset',
     },

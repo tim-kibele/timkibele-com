@@ -1,4 +1,4 @@
-// Admin-Modus für die Bild- und Soundtest-Platzhalter. Einschalten: eine Seite mit #admin öffnen und die Adresse
+// Admin-Modus: Bilder und Soundtests hochladen, Texte bearbeiten. Einschalten: eine Seite mit #admin öffnen und die Adresse
 // des Upload-Dienstes eingeben. Ausschalten: leere Eingabe. Ohne Eintrag wird nirgends angefragt.
 const KEY = 'tk-admin';
 
@@ -13,8 +13,11 @@ async function init() {
   }
   const server = localStorage.getItem(KEY);
   const slots = document.querySelectorAll<HTMLElement>('[data-slot]');
-  if (!server || !slots.length) return;
+  const page = document.querySelector<HTMLElement>('main[data-edit]')?.dataset.edit;
+  if (!server || (!slots.length && !page)) return;
   if (!(await fetch(`${server}/status`).then((r) => r.ok, () => false))) return;
+
+  if (page) editor(`${server}/text/${page}/${document.documentElement.lang}`);
 
   slots.forEach((slot) => {
     const button = document.createElement('button');
@@ -43,6 +46,54 @@ async function init() {
     });
     slot.append(button, file);
   });
+}
+
+// Knopf unten rechts, der alle Texte der Seite in einem Dialog öffnet.
+function editor(url: string) {
+  const make = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}) =>
+    Object.assign(document.createElement(tag), props);
+  const open = make('button', { type: 'button', className: 'edit-open', textContent: 'Text bearbeiten' });
+  open.addEventListener('click', async () => {
+    open.disabled = true;
+    const fields: { key: string; value: string }[] | null = await fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    open.disabled = false;
+    if (!fields) return alert('Die Texte konnten nicht geladen werden');
+
+    const dialog = make('dialog', { className: 'edit-dialog' });
+    const areas = fields.map(({ key, value }) => {
+      const label = make('label', { textContent: key.split('.').filter((p) => p !== 'de' && p !== 'en').join(' ') });
+      const area = make('textarea', { value, rows: Math.min(16, Math.ceil(value.length / 70) + value.split('\n').length) });
+      label.append(area);
+      dialog.append(label);
+      return area;
+    });
+    const status = make('p', { role: 'status' });
+    const save = make('button', { type: 'button', textContent: 'Speichern' });
+    const close = make('button', { type: 'button', textContent: 'Schließen' });
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => dialog.remove());
+    // Escape würde ungespeicherte Änderungen verwerfen, deshalb nur über "Schließen".
+    dialog.addEventListener('cancel', (e) => e.preventDefault());
+    save.addEventListener('click', async () => {
+      const changes = fields.flatMap((f, i) => (areas[i].value === f.value ? [] : [{ key: f.key, old: f.value, value: areas[i].value }]));
+      if (!changes.length) return void (status.textContent = 'Nichts geändert');
+      save.disabled = true;
+      status.textContent = 'Speichert …';
+      try {
+        const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(changes) });
+        status.textContent = response.ok ? 'Gespeichert, in ein bis zwei Minuten online' : await response.text();
+        // Nach dem Speichern passt `old` nicht mehr, für weitere Änderungen neu öffnen.
+        save.disabled = response.ok;
+      } catch {
+        status.textContent = 'Dienst nicht erreichbar';
+        save.disabled = false;
+      }
+    });
+    dialog.append(status, save, close);
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+  document.body.append(open);
 }
 
 init();

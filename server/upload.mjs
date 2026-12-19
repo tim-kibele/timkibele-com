@@ -1,4 +1,4 @@
-// Upload-Dienst für die Bild- und Soundtest-Platzhalter. Ton braucht ffmpeg. Läuft auf dem Homelab, lauscht nur auf 127.0.0.1
+// Admin-Dienst: Bild- und Soundtest-Uploads und Textänderungen. Ton braucht ffmpeg. Läuft auf dem Homelab, lauscht nur auf 127.0.0.1
 // und wird mit `tailscale serve` im Tailnet freigegeben. Die Anmeldung kommt von Tailscale.
 import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
@@ -6,6 +6,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
+import { fail, readFields, writeFields } from './text.mjs';
 
 const { REPO_DIR, ALLOWED_USER, ALLOWED_IPS = '', SITE_ORIGIN = 'https://www.timkibele.com', PORT = '8787', FFMPEG = 'ffmpeg' } = process.env;
 if (!REPO_DIR || !ALLOWED_USER) throw new Error('REPO_DIR und ALLOWED_USER müssen gesetzt sein');
@@ -13,7 +14,20 @@ const ips = ALLOWED_IPS.split(',').filter(Boolean);
 const run = promisify(execFile);
 // REPO_DIR ist ein eigener Klon nur für diesen Dienst: er wird vor jedem Upload hart zurückgesetzt.
 const git = (...args) => run('git', ['-C', REPO_DIR, ...args], { timeout: 60_000 });
-const fail = (status, message) => Object.assign(new Error(message), { status });
+
+async function sync() {
+  await git('fetch', 'origin', 'main');
+  await git('reset', '--hard', 'origin/main');
+  await git('clean', '-fd');
+}
+
+async function commit(file, message) {
+  await git('add', file);
+  const { stdout } = await git('status', '--porcelain');
+  if (!stdout) return;
+  await git('commit', '-m', message.slice(0, 50));
+  await git('push', 'origin', 'HEAD:main');
+}
 
 const toImage = (input) =>
   sharp(input)
@@ -46,23 +60,33 @@ const kinds = { image: { extension: 'webp', convert: toImage, label: 'photo' }, 
 async function publish(kind, slug, id, input) {
   const { extension, convert, label } = kinds[kind];
   const content = await convert(input);
-  await git('fetch', 'origin', 'main');
-  await git('reset', '--hard', 'origin/main');
-  await git('clean', '-fd');
+  await sync();
   const page = await readFile(`${REPO_DIR}/src/content/interests/${slug}.md`, 'utf8').catch(() => '');
   // Deaktivierte Seiten bekommen keine Bilder, sie lägen sonst schon im öffentlichen Repo.
   if (!page.includes(`::slot ${kind}:${id} `) || /^active: false$/m.test(page)) throw fail(404, 'Platzhalter nicht gefunden');
   const file = `public/uploads/${slug}-${id}.${extension}`;
   await mkdir(`${REPO_DIR}/public/uploads`, { recursive: true });
   await writeFile(`${REPO_DIR}/${file}`, content);
-  await git('add', file);
-  const { stdout } = await git('status', '--porcelain');
-  if (!stdout) return;
-  await git('commit', '-m', `Update ${label} ${slug} ${id}`.slice(0, 50));
-  await git('push', 'origin', 'HEAD:main');
+  await commit(file, `Update ${label} ${slug} ${id}`);
 }
 
-let queue = Promise.resolve(); // Uploads nacheinander, sie teilen sich den Klon
+let queue = Promise.resolve(); // Alles am Klon nacheinander
+function queued(task) {
+  const job = queue.then(task);
+  queue = job.catch(() => {});
+  return job;
+}
+
+async function body(req, limit) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) throw fail(413, 'Zu groß');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
 
 createServer(async (req, res) => {
   const send = (status, message) => res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8' }).end(message);
@@ -80,19 +104,26 @@ createServer(async (req, res) => {
     const ip = req.headers['x-forwarded-for'];
     if (req.headers['tailscale-user-login'] !== ALLOWED_USER || (ips.length && !ips.includes(ip))) throw fail(403, 'Kein Zugriff');
     if (req.method === 'GET' && req.url === '/status') return send(200, 'ok');
-    const match = req.method === 'POST' && req.url.match(/^\/upload\/(image|audio)\/([a-z0-9-]+)\/([a-z0-9-]+)$/);
-    if (!match) throw fail(404, 'Nicht gefunden');
-    if (req.headers.origin !== SITE_ORIGIN) throw fail(403, 'Falsche Herkunft');
-    const chunks = [];
-    let size = 0;
-    for await (const chunk of req) {
-      size += chunk.length;
-      if (size > 25 * 1024 * 1024) throw fail(413, 'Datei ist größer als 25 MB');
-      chunks.push(chunk);
+    if (req.method === 'POST' && req.headers.origin !== SITE_ORIGIN) throw fail(403, 'Falsche Herkunft');
+    const text = req.url.match(/^\/text\/(interests|projects|pages)\/([A-Za-z0-9-]+)\/(de|en)$/);
+    if (text && req.method === 'GET') {
+      const fields = await queued(async () => { await sync(); return readFields(REPO_DIR, ...text.slice(1)); });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify(fields));
     }
-    const job = queue.then(() => publish(match[1], match[2], match[3], Buffer.concat(chunks)));
-    queue = job.catch(() => {});
-    await job;
+    if (text && req.method === 'POST') {
+      const changes = JSON.parse(await body(req, 200_000));
+      await queued(async () => {
+        await sync();
+        const file = await writeFields(REPO_DIR, ...text.slice(1), changes);
+        await commit(file, `Update text ${text[2]} ${text[3]}`);
+      });
+      return send(200, 'ok');
+    }
+    const upload = req.method === 'POST' && req.url.match(/^\/upload\/(image|audio)\/([a-z0-9-]+)\/([a-z0-9-]+)$/);
+    if (!upload) throw fail(404, 'Nicht gefunden');
+    const input = await body(req, 25 * 1024 * 1024);
+    await queued(() => publish(upload[1], upload[2], upload[3], input));
     send(200, 'ok');
   } catch (error) {
     if (!error.status) console.error(error);

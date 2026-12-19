@@ -16,7 +16,7 @@ const d = project.data.detail![lang];
 const Animation = project.data.animation ? animations[project.data.animation] : null;
 // Mit Animation steht sie auf der Bühne links, sonst der Seitentitel.
 ---
-<Base lang={lang} title={project.data.title[lang]} description={project.data.description[lang]} path={`projekte/${slug}/`}>
+<Base lang={lang} title={project.data.title[lang]} description={project.data.description[lang]} path={`projekte/${slug}/`} edit={`projects/${slug}`}>
   <div class={Animation ? 'split' : 'split split--title'}>
   <div class="split-art">{Animation ? <Animation /> : <h1>{project.data.title[lang]}</h1>}</div>
   <div class="split-text">
