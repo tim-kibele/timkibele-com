@@ -11,7 +11,7 @@ text:
 
     ::slot image:tofu60 Bild folgt
 
-    ::slot audio Soundtest folgt
+    ::slot audio:tofu60 Soundtest folgt
 
     - Case: Tofu60 (60 %)
     - Switches: Gateron Oil King V2
@@ -22,7 +22,7 @@ text:
 
     ::slot image:gmmk-pro Bild folgt
 
-    ::slot audio Soundtest folgt
+    ::slot audio:gmmk-pro Soundtest folgt
 
     - Case: GMMK Pro
     - Switches: Boba U4T
@@ -33,7 +33,7 @@ text:
 
     ::slot image:keychron-q5 Bild folgt
 
-    ::slot audio Soundtest folgt
+    ::slot audio:keychron-q5 Soundtest folgt
 
     - Case: Keychron Q5
     - Switches: Huano Sakura V2
@@ -50,7 +50,7 @@ text:
 
     ::slot image:tofu60 Photo to come
 
-    ::slot audio Sound test to come
+    ::slot audio:tofu60 Sound test to come
 
     - Case: Tofu60 (60%)
     - Switches: Gateron Oil King V2
@@ -61,7 +61,7 @@ text:
 
     ::slot image:gmmk-pro Photo to come
 
-    ::slot audio Sound test to come
+    ::slot audio:gmmk-pro Sound test to come
 
     - Case: GMMK Pro
     - Switches: Boba U4T
@@ -72,7 +72,7 @@ text:
 
     ::slot image:keychron-q5 Photo to come
 
-    ::slot audio Sound test to come
+    ::slot audio:keychron-q5 Sound test to come
 
     - Case: Keychron Q5
     - Switches: Huano Sakura V2

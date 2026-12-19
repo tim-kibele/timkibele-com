@@ -43,9 +43,9 @@ Consult these guides before working on related tasks:
 - Interessenseiten: `src/content/interests/<thema>.md`, Feld `text` je Sprache; eine Leerzeile trennt Absätze.
 - Deaktivierte Seiten: `active: false` im Kopf der Datei nimmt eine Interessenseite offline, ohne sie zu löschen. Zum Reaktivieren die Zeile entfernen. Derzeit deaktiviert: Familie und Freundin.
 
-## Bilder hochladen
+## Bilder und Soundtests hochladen
 
-- Bild-Platzhalter brauchen einen Namen: `::slot image:<name> Text`, in DE und EN gleich. Hochgeladene Bilder liegen unter `public/uploads/<seite>-<name>.webp`.
+- Bild-Platzhalter brauchen einen Namen: `::slot image:<name> Text` oder `::slot audio:<name> Text`, in DE und EN gleich. Hochgeladene Bilder liegen unter `public/uploads/<seite>-<name>.webp`, Soundtests als `.mp3` (der Dienst braucht dafür `ffmpeg`).
 - `server/upload.mjs` läuft auf dem Homelab (systemd-Dienst `timkibele-upload`, Konfiguration in `~/.config/timkibele-upload.env`), nur auf 127.0.0.1, freigegeben mit `tailscale serve`. Er committet und pusht jedes Bild direkt auf `main`, aus einem eigenen Klon.
 - Admin-Modus im Browser: eine Seite mit `#admin` öffnen und die Tailscale-Adresse des Dienstes eingeben (`src/scripts/admin.ts`).
 - Deaktivierte Seiten nehmen keine Bilder an.

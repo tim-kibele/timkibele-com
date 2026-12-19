@@ -1,12 +1,13 @@
-// Upload-Dienst für die Bild-Platzhalter. Läuft auf dem Homelab, lauscht nur auf 127.0.0.1
+// Upload-Dienst für die Bild- und Soundtest-Platzhalter. Ton braucht ffmpeg. Läuft auf dem Homelab, lauscht nur auf 127.0.0.1
 // und wird mit `tailscale serve` im Tailnet freigegeben. Die Anmeldung kommt von Tailscale.
 import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
 
-const { REPO_DIR, ALLOWED_USER, ALLOWED_IPS = '', SITE_ORIGIN = 'https://www.timkibele.com', PORT = '8787' } = process.env;
+const { REPO_DIR, ALLOWED_USER, ALLOWED_IPS = '', SITE_ORIGIN = 'https://www.timkibele.com', PORT = '8787', FFMPEG = 'ffmpeg' } = process.env;
 if (!REPO_DIR || !ALLOWED_USER) throw new Error('REPO_DIR und ALLOWED_USER müssen gesetzt sein');
 const ips = ALLOWED_IPS.split(',').filter(Boolean);
 const run = promisify(execFile);
@@ -14,26 +15,50 @@ const run = promisify(execFile);
 const git = (...args) => run('git', ['-C', REPO_DIR, ...args], { timeout: 60_000 });
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
-async function publish(slug, id, input) {
-  const image = await sharp(input)
+const toImage = (input) =>
+  sharp(input)
     .rotate() // Ausrichtung aus den EXIF-Daten anwenden, die Metadaten selbst fallen weg
     .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
     .webp({ quality: 82 })
     .toBuffer()
     .catch(() => { throw fail(415, 'Kein lesbares Bild (JPEG, PNG oder WebP)'); });
+
+// Immer neu als MP3 kodieren, dabei fallen die Metadaten (auch der Standort) weg.
+async function toAudio(input) {
+  const dir = await mkdtemp(`${tmpdir()}/upload-`);
+  try {
+    await writeFile(`${dir}/in`, input);
+    await run(FFMPEG, [
+      '-v', 'error', '-protocol_whitelist', 'file', '-format_whitelist', 'mp3,mov,wav,ogg,matroska,aac,flac',
+      '-i', `${dir}/in`, '-vn', '-map_metadata', '-1', '-map_chapters', '-1', '-c:a', 'libmp3lame', '-q:a', '3', `${dir}/out.mp3`,
+    ], { timeout: 60_000 }).catch((error) => {
+      if (error.code === 'ENOENT') throw fail(500, 'ffmpeg fehlt auf dem Server');
+      throw fail(415, 'Keine lesbare Tonaufnahme');
+    });
+    return await readFile(`${dir}/out.mp3`);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+const kinds = { image: { extension: 'webp', convert: toImage, label: 'photo' }, audio: { extension: 'mp3', convert: toAudio, label: 'sound' } };
+
+async function publish(kind, slug, id, input) {
+  const { extension, convert, label } = kinds[kind];
+  const content = await convert(input);
   await git('fetch', 'origin', 'main');
   await git('reset', '--hard', 'origin/main');
   await git('clean', '-fd');
   const page = await readFile(`${REPO_DIR}/src/content/interests/${slug}.md`, 'utf8').catch(() => '');
   // Deaktivierte Seiten bekommen keine Bilder, sie lägen sonst schon im öffentlichen Repo.
-  if (!page.includes(`::slot image:${id} `) || /^active: false$/m.test(page)) throw fail(404, 'Platzhalter nicht gefunden');
-  const file = `public/uploads/${slug}-${id}.webp`;
+  if (!page.includes(`::slot ${kind}:${id} `) || /^active: false$/m.test(page)) throw fail(404, 'Platzhalter nicht gefunden');
+  const file = `public/uploads/${slug}-${id}.${extension}`;
   await mkdir(`${REPO_DIR}/public/uploads`, { recursive: true });
-  await writeFile(`${REPO_DIR}/${file}`, image);
+  await writeFile(`${REPO_DIR}/${file}`, content);
   await git('add', file);
   const { stdout } = await git('status', '--porcelain');
   if (!stdout) return;
-  await git('commit', '-m', `Update photo ${slug} ${id}`.slice(0, 50));
+  await git('commit', '-m', `Update ${label} ${slug} ${id}`.slice(0, 50));
   await git('push', 'origin', 'HEAD:main');
 }
 
@@ -55,17 +80,17 @@ createServer(async (req, res) => {
     const ip = req.headers['x-forwarded-for'];
     if (req.headers['tailscale-user-login'] !== ALLOWED_USER || (ips.length && !ips.includes(ip))) throw fail(403, 'Kein Zugriff');
     if (req.method === 'GET' && req.url === '/status') return send(200, 'ok');
-    const match = req.method === 'POST' && req.url.match(/^\/upload\/([a-z0-9-]+)\/([a-z0-9-]+)$/);
+    const match = req.method === 'POST' && req.url.match(/^\/upload\/(image|audio)\/([a-z0-9-]+)\/([a-z0-9-]+)$/);
     if (!match) throw fail(404, 'Nicht gefunden');
     if (req.headers.origin !== SITE_ORIGIN) throw fail(403, 'Falsche Herkunft');
     const chunks = [];
     let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > 25 * 1024 * 1024) throw fail(413, 'Bild ist größer als 25 MB');
+      if (size > 25 * 1024 * 1024) throw fail(413, 'Datei ist größer als 25 MB');
       chunks.push(chunk);
     }
-    const job = queue.then(() => publish(match[1], match[2], Buffer.concat(chunks)));
+    const job = queue.then(() => publish(match[1], match[2], match[3], Buffer.concat(chunks)));
     queue = job.catch(() => {});
     await job;
     send(200, 'ok');
