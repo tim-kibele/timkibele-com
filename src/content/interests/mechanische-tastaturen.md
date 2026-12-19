@@ -5,7 +5,7 @@ title:
 animation: keyboard
 text:
   de: |-
-    Mechanische Tastaturen sind seit rund vier Jahren mein Hobby. Entdeckt habe ich es über YouTube-Videos: Die Tastaturen klangen so gut, dass ich auch eine haben wollte. Inzwischen habe ich drei selbst gebaut. Das hier ist ein Test für eine neue Funktion
+    Mechanische Tastaturen sind seit rund vier Jahren mein Hobby. Entdeckt habe ich es über YouTube-Videos: Die Tastaturen klangen so gut, dass ich auch eine haben wollte. Inzwischen habe ich drei selbst gebaut. Das hier ist ein Test für eine neue Funktion, die ich hiermit testen möchte.
 
     ## Tofu60
 
@@ -44,7 +44,7 @@ text:
 
     ::race
   en: |-
-    Mechanical keyboards have been my hobby for about four years. I found it through YouTube videos: the keyboards sounded so good that I wanted one too. By now I have built three myself.
+    Mechanical keyboards have been my hobby for about four years. I found it through YouTube videos: the keyboards sounded so good that I wanted one too. By now I have built three myself. This is a test for a new feature that I would like to test with this.
 
     ## Tofu60
 
