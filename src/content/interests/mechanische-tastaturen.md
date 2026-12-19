@@ -9,7 +9,7 @@ text:
 
     ## Tofu60
 
-    ::slot image Bild folgt
+    ::slot image:tofu60 Bild folgt
 
     ::slot audio Soundtest folgt
 
@@ -20,7 +20,7 @@ text:
 
     ## GMMK Pro
 
-    ::slot image Bild folgt
+    ::slot image:gmmk-pro Bild folgt
 
     ::slot audio Soundtest folgt
 
@@ -31,7 +31,7 @@ text:
 
     ## Keychron Q5
 
-    ::slot image Bild folgt
+    ::slot image:keychron-q5 Bild folgt
 
     ::slot audio Soundtest folgt
 
@@ -48,7 +48,7 @@ text:
 
     ## Tofu60
 
-    ::slot image Photo to come
+    ::slot image:tofu60 Photo to come
 
     ::slot audio Sound test to come
 
@@ -59,7 +59,7 @@ text:
 
     ## GMMK Pro
 
-    ::slot image Photo to come
+    ::slot image:gmmk-pro Photo to come
 
     ::slot audio Sound test to come
 
@@ -70,7 +70,7 @@ text:
 
     ## Keychron Q5
 
-    ::slot image Photo to come
+    ::slot image:keychron-q5 Photo to come
 
     ::slot audio Sound test to come
 

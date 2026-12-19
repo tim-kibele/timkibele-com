@@ -1,4 +1,5 @@
 ---
+import { existsSync } from 'node:fs';
 import { getCollection } from 'astro:content';
 import Base from '../../../layouts/Base.astro';
 import TypeRace from '../../../components/TypeRace.astro';
@@ -18,7 +19,8 @@ const tr = t(lang);
 const title = item.data.title[lang];
 const Animation = item.data.animation ? animations[item.data.animation] : null;
 // Blöcke im Textfeld, getrennt durch Leerzeilen: "## Titel" ist eine Überschrift, Zeilen mit "- " eine Liste,
-// "::slot image Text" oder "::slot audio Text" ein Platzhalter für ein Bild oder einen Soundtest,
+// "::slot image:name Text" oder "::slot audio Text" ein Platzhalter für ein Bild oder einen Soundtest
+// (ein hochgeladenes Bild liegt unter public/uploads/<seite>-<name>.webp und ersetzt den Platzhalter),
 // "::race" das Tippduell, "::chess" die Schachpartie, "::boss" die versteckte zweite Partie (erscheint erst am Seitenende),
 // "::tiles" das versteckte Kachelspiel der Musik-Seite.
 const blocks = (item.data.text?.[lang] ?? tr.interests.note).split(/\n\s*\n/).map((b) => {
@@ -27,8 +29,12 @@ const blocks = (item.data.text?.[lang] ?? tr.interests.note).split(/\n\s*\n/).ma
   if (b === '::chess') return { chess: true };
   if (b === '::boss') return { boss: true };
   if (b === '::tiles') return { tiles: true };
-  const slot = b.match(/^::slot (image|audio) (.+)$/);
-  if (slot) return { slot: slot[2], kind: slot[1] };
+  const slot = b.match(/^::slot (image|audio)(?::([a-z0-9-]+))? (.+)$/);
+  if (slot) {
+    const [, kind, name, label] = slot;
+    const file = name && `uploads/${slug}-${name}.webp`;
+    return { slot: label, kind, id: name && `${slug}/${name}`, src: file && existsSync(`public/${file}`) ? `/${file}` : undefined };
+  }
   const lines = b.split('\n');
   if (lines.every((l) => l.startsWith('- '))) return { list: lines.map((l) => l.slice(2)) };
   return { text: b };
@@ -49,7 +55,7 @@ const firstText = blocks.findIndex((b) => 'text' in b);
       : 'chess' in b ? <ChessGame lang={lang} />
       : 'boss' in b ? <ChessGame lang={lang} boss />
       : 'tiles' in b ? <PianoTilesGame lang={lang} />
-      : 'slot' in b ? <div class={`slot slot--${b.kind}`}><span>{b.slot}</span></div>
+      : 'slot' in b ? <div class={`slot slot--${b.kind}`} data-slot={b.id}>{b.src ? <img src={b.src} alt={title} loading="lazy" /> : <span>{b.slot}</span>}</div>
       : 'list' in b ? <ul>{b.list.map((li) => <li>{li}</li>)}</ul>
       : <p class={i === firstText ? 'lead' : undefined}>{b.text}</p>
     )}

@@ -1,0 +1,76 @@
+// Upload-Dienst für die Bild-Platzhalter. Läuft auf dem Homelab, lauscht nur auf 127.0.0.1
+// und wird mit `tailscale serve` im Tailnet freigegeben. Die Anmeldung kommt von Tailscale.
+import { createServer } from 'node:http';
+import { execFile } from 'node:child_process';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
+import sharp from 'sharp';
+
+const { REPO_DIR, ALLOWED_USER, ALLOWED_IPS = '', SITE_ORIGIN = 'https://www.timkibele.com', PORT = '8787' } = process.env;
+if (!REPO_DIR || !ALLOWED_USER) throw new Error('REPO_DIR und ALLOWED_USER müssen gesetzt sein');
+const ips = ALLOWED_IPS.split(',').filter(Boolean);
+const run = promisify(execFile);
+// REPO_DIR ist ein eigener Klon nur für diesen Dienst: er wird vor jedem Upload hart zurückgesetzt.
+const git = (...args) => run('git', ['-C', REPO_DIR, ...args], { timeout: 60_000 });
+const fail = (status, message) => Object.assign(new Error(message), { status });
+
+async function publish(slug, id, input) {
+  const image = await sharp(input)
+    .rotate() // Ausrichtung aus den EXIF-Daten anwenden, die Metadaten selbst fallen weg
+    .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 82 })
+    .toBuffer()
+    .catch(() => { throw fail(415, 'Kein lesbares Bild (JPEG, PNG oder WebP)'); });
+  await git('fetch', 'origin', 'main');
+  await git('reset', '--hard', 'origin/main');
+  await git('clean', '-fd');
+  const page = await readFile(`${REPO_DIR}/src/content/interests/${slug}.md`, 'utf8').catch(() => '');
+  // Deaktivierte Seiten bekommen keine Bilder, sie lägen sonst schon im öffentlichen Repo.
+  if (!page.includes(`::slot image:${id} `) || /^active: false$/m.test(page)) throw fail(404, 'Platzhalter nicht gefunden');
+  const file = `public/uploads/${slug}-${id}.webp`;
+  await mkdir(`${REPO_DIR}/public/uploads`, { recursive: true });
+  await writeFile(`${REPO_DIR}/${file}`, image);
+  await git('add', file);
+  const { stdout } = await git('status', '--porcelain');
+  if (!stdout) return;
+  await git('commit', '-m', `Update photo ${slug} ${id}`.slice(0, 50));
+  await git('push', 'origin', 'HEAD:main');
+}
+
+let queue = Promise.resolve(); // Uploads nacheinander, sie teilen sich den Klon
+
+createServer(async (req, res) => {
+  const send = (status, message) => res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8' }).end(message);
+  res.setHeader('Access-Control-Allow-Origin', SITE_ORIGIN);
+  res.setHeader('Vary', 'Origin');
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Methods': 'GET, POST',
+      'Access-Control-Allow-Headers': 'content-type',
+      'Access-Control-Allow-Private-Network': 'true',
+    });
+    return res.end();
+  }
+  try {
+    const ip = req.headers['x-forwarded-for'];
+    if (req.headers['tailscale-user-login'] !== ALLOWED_USER || (ips.length && !ips.includes(ip))) throw fail(403, 'Kein Zugriff');
+    if (req.method === 'GET' && req.url === '/status') return send(200, 'ok');
+    const match = req.method === 'POST' && req.url.match(/^\/upload\/([a-z0-9-]+)\/([a-z0-9-]+)$/);
+    if (!match) throw fail(404, 'Nicht gefunden');
+    if (req.headers.origin !== SITE_ORIGIN) throw fail(403, 'Falsche Herkunft');
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > 25 * 1024 * 1024) throw fail(413, 'Bild ist größer als 25 MB');
+      chunks.push(chunk);
+    }
+    const job = queue.then(() => publish(match[1], match[2], Buffer.concat(chunks)));
+    queue = job.catch(() => {});
+    await job;
+    send(200, 'ok');
+  } catch (error) {
+    if (!error.status) console.error(error);
+    send(error.status ?? 500, error.status ? error.message : 'Speichern fehlgeschlagen, siehe Log');
+  }
+}).listen(Number(PORT), '127.0.0.1');
